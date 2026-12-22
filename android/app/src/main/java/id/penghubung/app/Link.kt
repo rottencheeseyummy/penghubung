@@ -143,7 +143,7 @@ class Link(
     }
 
     suspend fun list(method: String): List<JSONObject> =
-        (request(method) as? JSONArray)?.let { a -> List(a.length()) { a.getJSONObject(it) } } ?: emptyList()
+        (request(method, timeoutMs = 60_000) as? JSONArray)?.let { a -> List(a.length()) { a.getJSONObject(it) } } ?: emptyList()
 
     fun event(name: String, params: JSONObject) { wire.ws.send(json("t" to "ev", "n" to name, "p" to params).toString()) }
 

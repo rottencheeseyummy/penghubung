@@ -164,7 +164,9 @@ async function start() {
     const job = queue.then(async () => {
       source = { display, audio: !!p.audio };
       // Argumen kedua memberi izin gestur yang diminta getDisplayMedia.
-      await engine.webContents.executeJavaScript(`window.phStart(${JSON.stringify({ s, ...q, audio: !!p.audio })})`, true);
+      // DOMException kehilangan pesannya saat menyeberang ke proses utama, jadi pesannya diambil di sana.
+      const fail = await engine.webContents.executeJavaScript(`window.phStart(${JSON.stringify({ s, ...q, audio: !!p.audio })}).then(() => "", (e) => e.name + ": " + e.message)`, true);
+      if (fail) throw new Error(fail);
     });
     queue = job.catch(() => {});
     try {
@@ -299,7 +301,7 @@ async function start() {
     "peer.wake": (id: string) => wakeOnLan(station.data.peers[id]?.macs ?? []),
     "peer.request": (id: string, m: string, p: unknown) => {
       if (!RELAY.has(m)) throw new Error("Perintah tidak diizinkan");
-      return linkOf(id).request(m, p, 25_000);
+      return linkOf(id).request(m, p, m === "apps.list" ? 60_000 : 25_000);
     },
     "peer.stopWatching": (id: string) => { for (const [s, h] of hosting) if (h.link.peer.id === id) stopHosting(s); },
     "screen.open": openViewer,

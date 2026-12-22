@@ -94,7 +94,15 @@ const loadMac = (): AppInfo[] =>
     .flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".app")).map((f) => ({ id: join(d, f), name: basename(f, ".app") }))));
 
 export function listApps(): Promise<AppInfo[]> {
-  if (cache && Date.now() - cache.at < 5 * 60_000) return Promise.resolve(cache.list);
+  if (cache) {
+    // Daftar lama langsung dipakai; membacanya ulang bisa makan puluhan detik di PC yang lambat.
+    if (Date.now() - cache.at > 5 * 60_000) reload().catch(() => {});
+    return Promise.resolve(cache.list);
+  }
+  return reload();
+}
+
+function reload(): Promise<AppInfo[]> {
   return (loading ??= (async () => {
     try {
       const list = process.platform === "win32" ? await loadWindows() : process.platform === "darwin" ? loadMac() : loadLinux();
