@@ -162,10 +162,15 @@ async function start() {
     hosting.set(s, { link, input: new InputSession(() => displayRect(display)) });
     changed();
     const job = queue.then(async () => {
-      source = { display, audio: !!p.audio };
-      // Argumen kedua memberi izin gestur yang diminta getDisplayMedia.
-      // DOMException kehilangan pesannya saat menyeberang ke proses utama, jadi pesannya diambil di sana.
-      const fail = await engine.webContents.executeJavaScript(`window.phStart(${JSON.stringify({ s, ...q, audio: !!p.audio })}).then(() => "", (e) => e.name + ": " + e.message)`, true);
+      const open = (audio: boolean): Promise<string> => {
+        source = { display, audio };
+        // DOMException kehilangan pesannya saat menyeberang ke proses utama, jadi pesannya diambil di sana.
+        // Argumen kedua memberi izin gestur yang diminta getDisplayMedia.
+        return engine.webContents.executeJavaScript(`window.phStart(${JSON.stringify({ s, ...q, audio })}).then(() => "", (e) => e.name + ": " + e.message)`, true);
+      };
+      let fail = await open(!!p.audio);
+      // PC tanpa perangkat suara menolak seluruh tangkapan, padahal gambarnya bisa.
+      if (fail && p.audio) fail = await open(false);
       if (fail) throw new Error(fail);
     });
     queue = job.catch(() => {});
