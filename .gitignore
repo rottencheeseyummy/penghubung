@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-test/
+release/
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+.idea/
+.kotlin/
+rilis/

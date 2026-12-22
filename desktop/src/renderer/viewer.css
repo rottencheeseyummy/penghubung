@@ -1,0 +1,8 @@
+@import "./base.css";
+:root{color-scheme:dark;--kertas:#0e0f11;--muka:#1b1e21;--tinta:#eef0f2;--redup:#9aa2aa;--garis:#2c3135;--hover:#2a2e33}
+body{color:var(--tinta)} #root{display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;position:relative;outline:0} video{width:100%;height:100%;object-fit:contain;display:block;touch-action:none}
+.stage.pc video{cursor:none}
+.msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:24px;font-size:18px;background:var(--kertas)}
+.msg i{width:220px;height:6px;border-radius:3px;background:var(--garis);overflow:hidden} .msg i::after{content:"";display:block;width:40%;height:100%;background:var(--jalur);animation:j 1.4s ease-in-out infinite alternate} @keyframes j{to{transform:translateX(150%)}}
+.tool{display:flex;justify-content:center;gap:4px;padding:6px;border-top:1px solid var(--garis);align-items:center} .tool button{padding:9px 12px;border-radius:8px} .tool button:hover{background:var(--hover)} .tool span{color:var(--redup);font-size:13px;padding:0 10px;font-variant-numeric:tabular-nums}

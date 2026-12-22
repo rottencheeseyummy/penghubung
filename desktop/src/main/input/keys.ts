@@ -1,0 +1,28 @@
+/** KeyboardEvent.code -> [scancode Windows (0xE0xx = extended), keycode evdev Linux, keycode macOS] */
+type Row = [win: number, linux: number, mac: number];
+export const KEYS: Record<string, Row> = {
+  Escape: [0x01, 1, 53], Digit1: [0x02, 2, 18], Digit2: [0x03, 3, 19], Digit3: [0x04, 4, 20], Digit4: [0x05, 5, 21],
+  Digit5: [0x06, 6, 23], Digit6: [0x07, 7, 22], Digit7: [0x08, 8, 26], Digit8: [0x09, 9, 28], Digit9: [0x0a, 10, 25],
+  Digit0: [0x0b, 11, 29], Minus: [0x0c, 12, 27], Equal: [0x0d, 13, 24], Backspace: [0x0e, 14, 51], Tab: [0x0f, 15, 48],
+  KeyQ: [0x10, 16, 12], KeyW: [0x11, 17, 13], KeyE: [0x12, 18, 14], KeyR: [0x13, 19, 15], KeyT: [0x14, 20, 17],
+  KeyY: [0x15, 21, 16], KeyU: [0x16, 22, 32], KeyI: [0x17, 23, 34], KeyO: [0x18, 24, 31], KeyP: [0x19, 25, 35],
+  BracketLeft: [0x1a, 26, 33], BracketRight: [0x1b, 27, 30], Enter: [0x1c, 28, 36], ControlLeft: [0x1d, 29, 59],
+  KeyA: [0x1e, 30, 0], KeyS: [0x1f, 31, 1], KeyD: [0x20, 32, 2], KeyF: [0x21, 33, 3], KeyG: [0x22, 34, 5],
+  KeyH: [0x23, 35, 4], KeyJ: [0x24, 36, 38], KeyK: [0x25, 37, 40], KeyL: [0x26, 38, 37], Semicolon: [0x27, 39, 41],
+  Quote: [0x28, 40, 39], Backquote: [0x29, 41, 50], ShiftLeft: [0x2a, 42, 56], Backslash: [0x2b, 43, 42],
+  KeyZ: [0x2c, 44, 6], KeyX: [0x2d, 45, 7], KeyC: [0x2e, 46, 8], KeyV: [0x2f, 47, 9], KeyB: [0x30, 48, 11],
+  KeyN: [0x31, 49, 45], KeyM: [0x32, 50, 46], Comma: [0x33, 51, 43], Period: [0x34, 52, 47], Slash: [0x35, 53, 44],
+  ShiftRight: [0x36, 54, 60], NumpadMultiply: [0x37, 55, 67], AltLeft: [0x38, 56, 58], Space: [0x39, 57, 49],
+  CapsLock: [0x3a, 58, 57], F1: [0x3b, 59, 122], F2: [0x3c, 60, 120], F3: [0x3d, 61, 99], F4: [0x3e, 62, 118],
+  F5: [0x3f, 63, 96], F6: [0x40, 64, 97], F7: [0x41, 65, 98], F8: [0x42, 66, 100], F9: [0x43, 67, 101],
+  F10: [0x44, 68, 109], NumLock: [0xe045, 69, 71], ScrollLock: [0x46, 70, 107], Numpad7: [0x47, 71, 89],
+  Numpad8: [0x48, 72, 91], Numpad9: [0x49, 73, 92], NumpadSubtract: [0x4a, 74, 78], Numpad4: [0x4b, 75, 86],
+  Numpad5: [0x4c, 76, 87], Numpad6: [0x4d, 77, 88], NumpadAdd: [0x4e, 78, 69], Numpad1: [0x4f, 79, 83],
+  Numpad2: [0x50, 80, 84], Numpad3: [0x51, 81, 85], Numpad0: [0x52, 82, 82], NumpadDecimal: [0x53, 83, 65],
+  IntlBackslash: [0x56, 86, 10], F11: [0x57, 87, 103], F12: [0x58, 88, 111], NumpadEnter: [0xe01c, 96, 76],
+  ControlRight: [0xe01d, 97, 62], NumpadDivide: [0xe035, 98, 75], PrintScreen: [0xe037, 99, 105], AltRight: [0xe038, 100, 61],
+  Home: [0xe047, 102, 115], ArrowUp: [0xe048, 103, 126], PageUp: [0xe049, 104, 116], ArrowLeft: [0xe04b, 105, 123],
+  ArrowRight: [0xe04d, 106, 124], End: [0xe04f, 107, 119], ArrowDown: [0xe050, 108, 125], PageDown: [0xe051, 109, 121],
+  Insert: [0xe052, 110, 114], Delete: [0xe053, 111, 117], MetaLeft: [0xe05b, 125, 55], MetaRight: [0xe05c, 126, 54],
+  ContextMenu: [0xe05d, 127, 110],
+};

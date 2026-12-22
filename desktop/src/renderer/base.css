@@ -1,0 +1,14 @@
+@import "@fontsource-variable/hanken-grotesk";
+:root{
+  --kertas:#f4f5f6; --muka:#fff; --tinta:#17191c; --redup:#626a72; --garis:#dfe2e5; --rel:#c3c8cd; --jalur:#ffc61a; --bahaya:#b3261e; --hover:#eceef0;
+  color-scheme:light; font-family:"Hanken Grotesk Variable",system-ui,sans-serif; font-size:15px; line-height:1.45; color:var(--tinta);
+}
+@media (prefers-color-scheme:dark){:root{--kertas:#131517;--muka:#1b1e21;--tinta:#eef0f2;--redup:#9aa2aa;--garis:#2c3135;--rel:#454c53;--jalur:#ffc61a;--bahaya:#ff8a80;--hover:#24282c;color-scheme:dark}}
+*{box-sizing:border-box} body,h1,h2,h3,p,ul{margin:0;padding:0} ul{list-style:none}
+html,body,#root{height:100%} body{background:var(--kertas);overflow:hidden;user-select:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+svg{flex:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

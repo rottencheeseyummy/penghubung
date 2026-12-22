@@ -1,0 +1,75 @@
+name: Paket
+
+# Membangun dan menguji paket desktop untuk setiap sistem. Pada tag v*, hasilnya masuk ke draf rilis.
+# APK ditambahkan dari PC yang memegang kunci tanda tangannya; langkahnya ada di docs/RILIS.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    name: ${{ matrix.nama }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nama: win-x64, os: windows-latest, target: --win nsis portable --x64 }
+          - { nama: win-arm64, os: windows-11-arm, target: --win nsis portable --arm64 }
+          - { nama: linux-x64, os: ubuntu-24.04, target: --linux tar.gz deb rpm --x64 }
+          - { nama: linux-arm64, os: ubuntu-24.04-arm, target: --linux tar.gz deb rpm --arm64 }
+          - { nama: mac-arm64, os: macos-15, target: --mac dmg zip --arm64 }
+          - { nama: mac-x64, os: macos-15-intel, target: --mac dmg zip --x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq rpm xvfb libxtst6 libnss3 libasound2t64 libgtk-3-0t64 libgbm1
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Uji paket
+        if: runner.os != 'Linux'
+        run: npm run test:paket
+      - name: Uji paket
+        if: runner.os == 'Linux'
+        # Mesin build tidak memasang chrome-sandbox sebagai root; paket deb dan rpm melakukannya sendiri.
+        run: xvfb-run -a -s "-screen 0 1280x720x24" npm run test:paket -- --no-sandbox --ozone-platform=x11
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.nama }}
+          path: |
+            desktop/release/Penghubung-*
+            !desktop/release/*.blockmap
+          if-no-files-found: error
+
+  rilis:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: paket
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: paket
+          merge-multiple: true
+      - name: Buat draf rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Penghubung ${GITHUB_REF_NAME#v}" --notes ""
+          gh release upload "$GITHUB_REF_NAME" paket/* --clobber

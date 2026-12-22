@@ -1,0 +1,101 @@
+{
+  "name": "penghubung-desktop",
+  "productName": "Penghubung",
+  "version": "0.1.0",
+  "description": "Satu stasiun untuk Windows, Linux, macOS, dan Android",
+  "author": {
+    "name": "rottencheeseyummy",
+    "email": "152693956+rottencheeseyummy@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/rottencheeseyummy/penghubung",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rottencheeseyummy/penghubung.git",
+    "directory": "desktop"
+  },
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "start": "node scripts/build.mjs && electron .",
+    "test": "node scripts/build.mjs --test && node --test dist-test/",
+    "pack:win": "node scripts/build.mjs && electron-builder --win",
+    "pack:linux": "node scripts/pack-linux.mjs",
+    "pack:mac": "node scripts/build.mjs && electron-builder --mac",
+    "test:paket": "node test/smoke.mjs"
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "5.3.1",
+    "@types/node": "26.6.12",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.95.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "selfsigned": "5.5.0",
+    "tar": "7.5.24",
+    "typescript": "7.1.2",
+    "ws": "8.23.4"
+  },
+  "build": {
+    "appId": "id.penghubung.desktop",
+    "productName": "Penghubung",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "icon": "assets/icon.png",
+    "artifactName": "Penghubung-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Penghubung"
+    },
+    "linux": {
+      "target": [
+        "tar.gz",
+        "deb",
+        "rpm"
+      ],
+      "category": "Network",
+      "maintainer": "rottencheeseyummy <152693956+rottencheeseyummy@users.noreply.github.com>",
+      "synopsis": "Satu stasiun untuk Windows, Linux, macOS, dan Android"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Penghubung menyambungkan perangkat di jaringan yang sama."
+      }
+    },
+    "portable": {
+      "artifactName": "Penghubung-${version}-win-${arch}-portable.${ext}"
+    }
+  }
+}
