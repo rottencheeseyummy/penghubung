@@ -20,7 +20,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "start": "node scripts/build.mjs && electron .",
-    "test": "node scripts/build.mjs --test && node --test dist-test/",
+    "test": "node scripts/build.mjs --test && node --test \"dist-test/*.test.js\"",
     "pack:win": "node scripts/build.mjs && electron-builder --win",
     "pack:linux": "node scripts/pack-linux.mjs",
     "pack:mac": "node scripts/build.mjs && electron-builder --mac",
