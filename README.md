@@ -1,29 +1,73 @@
+<div align="center">
+
+<img src="docs/gambar/ikon.png" width="96" alt="">
+
 # Penghubung
 
-Satu stasiun untuk Windows, Linux, macOS, dan Android. HP bisa melihat dan mengontrol komputer, komputer bisa melihat dan mengontrol HP, dan komputer bisa saling terhubung.
+**Satu stasiun untuk Windows, Linux, macOS, dan Android.**<br>
+HP mengontrol komputer, komputer mengontrol HP, dan komputer saling mengontrol. Langsung antarperangkat, tanpa akun dan tanpa server perantara.
+
+[![Rilis](https://img.shields.io/github/v/release/rottencheeseyummy/penghubung?label=rilis&color=ffc61a)](https://github.com/rottencheeseyummy/penghubung/releases/latest)
+[![Uji](https://github.com/rottencheeseyummy/penghubung/actions/workflows/uji.yml/badge.svg)](https://github.com/rottencheeseyummy/penghubung/actions/workflows/uji.yml)
+[![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-17191c)](LICENSE)
+
+**[Unduh untuk perangkatmu](https://github.com/rottencheeseyummy/penghubung/releases/latest)**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gambar/desktop-gelap.png">
+  <img src="docs/gambar/desktop-terang.png" width="640" alt="Penghubung di komputer: perangkat yang tersambung, tombol Buka layar, dan kotak prompt">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gambar/hp-gelap.png">
+  <img src="docs/gambar/hp-terang.png" width="200" alt="Penghubung di HP: tombol Buka layar, prompt ke aplikasi AI, dan kirim file">
+</picture>
+
+</div>
+
+## Yang bisa dilakukan
+
+- **Layar dua arah.** Lihat dan kontrol Windows dari HP, atau HP dari komputer. Ada mode sentuh dan mode trackpad.
+- **Prompt dari HP.** Tulis di HP, lalu kirim ke Claude, ChatGPT, Gemini, atau aplikasi AI lain yang terpasang di komputer.
+- **Siaga.** Layar komputer mati seperti tidur, tetapi komputernya tetap bisa dipakai dari jauh.
+- **Aplikasi dan jendela.** Buka aplikasi dan ganti jendela tanpa menyentuh komputer.
+- **File dan clipboard.** Kirim ke dua arah.
+- **Izin per perangkat.** Melihat, mengontrol, file, dan clipboard diatur terpisah.
 
 ## Pasang
 
-Berkas siap pakai ada di folder `rilis/`.
+Ambil berkasnya di [halaman rilis](https://github.com/rottencheeseyummy/penghubung/releases/latest).
 
 | Perangkat | Berkas |
 | --- | --- |
-| Windows 10/11 | `Penghubung-0.1.0-win-x64.exe` |
-| HP Android 8 ke atas | `Penghubung-0.1.0-android-arm64.apk` (HP lama 32-bit: `-arm32`) |
-| Linux x64 | `Penghubung-0.1.0-linux-x64.tar.gz` |
-| macOS | Bangun di Mac: `cd desktop && npm install && npm run pack:mac` |
+| Windows 10/11, Intel atau AMD | `win-x64.exe`, atau `win-x64-portable.exe` tanpa instalasi |
+| Windows 11 ARM | `win-arm64.exe`, atau `win-arm64-portable.exe` |
+| Mac Apple Silicon (M1 ke atas) | `mac-arm64.dmg` |
+| Mac Intel | `mac-x64.dmg` |
+| Ubuntu, Debian, Mint | `linux-amd64.deb` (ARM: `linux-arm64.deb`) |
+| Fedora, openSUSE | `linux-x86_64.rpm` (ARM: `linux-aarch64.rpm`) |
+| Linux lain | `linux-x64.tar.gz` (ARM: `linux-arm64.tar.gz`) |
+| HP Android 8 ke atas | `android-arm64.apk` |
+| HP Android lama 32-bit | `android-arm32.apk` |
+| Ragu HP-nya yang mana | `android-universal.apk` |
 
-Installer Windows belum ditandatangani, jadi SmartScreen akan bertanya. Pilih **More info**, lalu **Run anyway**.
+Aplikasi ini belum memakai sertifikat berbayar, jadi sistem akan bertanya saat pertama kali dibuka:
 
-Di Linux:
+- **Windows:** pilih **More info**, lalu **Run anyway**.
+- **macOS:** buka sekali sampai ditolak, lalu **System Settings → Privacy & Security → Open Anyway**. Setelah itu izinkan **Screen Recording** dan **Accessibility**.
+- **Android:** izinkan pemasangan dari browser atau pengelola file yang kamu pakai.
+
+<details>
+<summary>Linux dari tar.gz</summary>
 
 ```bash
-tar xzf Penghubung-0.1.0-linux-x64.tar.gz
-cd Penghubung-0.1.0-linux-x64
+tar xzf Penghubung-*-linux-x64.tar.gz
+cd Penghubung-*-linux-x64
 ./penghubung-desktop
 ```
 
 Bila `libnss3.so` atau `libasound.so.2` tidak ditemukan, di Ubuntu pasang dengan `sudo apt install libnss3 libasound2t64`. Bila muncul pesan tentang *SUID sandbox* (Ubuntu 23.10 ke atas), jalankan sekali di folder itu: `sudo chown root chrome-sandbox && sudo chmod 4755 chrome-sandbox`.
+
+</details>
 
 ## Hubungkan HP
 
@@ -79,7 +123,7 @@ Siaga bukan kunci layar: orang di depan komputer masih bisa memakai keyboard dan
 
 ## Keamanan
 
-- Semua perintah berjalan di atas TLS, dan video di atas DTLS-SRTP. Tidak ada server perantara dan tidak ada akun.
+- Semua perintah berjalan di atas TLS, dan video di atas DTLS-SRTP. Tidak ada akun, dan isi layar maupun perintah tidak lewat server siapa pun. Server STUN publik Google hanya ditanyai alamat jaringan saat layar dibuka.
 - Kode pairing berlaku 5 menit, sekali pakai, dan hangus setelah 5 percobaan gagal.
 - Sesudah pairing, sertifikat komputer dikunci. Komputer palsu di alamat yang sama ditolak.
 - Izin tiap perangkat (melihat, mengontrol, file, clipboard) bisa dimatikan kapan saja dan langsung berlaku.
@@ -93,18 +137,25 @@ Rincian protokol ada di [docs/PROTOKOL.md](docs/PROTOKOL.md).
 ```
 desktop/   Electron + TypeScript + React   (Windows, Linux, macOS)
 android/   Kotlin + Jetpack Compose + WebRTC
-docs/      Protokol bersama
+docs/      protokol bersama dan cara merilis
 ```
 
-```powershell
-cd desktop; npm install; npx install-electron
-npm start              # jalankan
-npm test               # uji pairing, keamanan, dan logika
-node test/e2e.mjs      # dua stasiun nyata; menggerakkan mouse selama uji
-npm run pack:win       # installer Windows
-npm run pack:linux     # paket Linux, bisa dari Windows
+```bash
+cd desktop
+npm install && npx install-electron
+npm start                # jalankan
+npm test                 # pairing, keamanan, dan logika
+npx electron-builder     # paket untuk sistem yang sedang dipakai
+npm run test:paket       # dua stasiun dari paket itu saling tersambung
 
-cd ../android; ./gradlew assembleRelease
+cd ../android
+./gradlew assembleRelease
 ```
 
-APK ditandatangani dengan kunci debug PC ini. Itu cukup untuk dipasang langsung, tetapi Play Store membutuhkan keystore sendiri.
+`node test/e2e.mjs` menguji lebih jauh di Windows, tetapi menggerakkan mouse selama uji. Di Windows, `npm run pack:linux` membuat paket Linux.
+
+Cara menerbitkan versi baru ada di [docs/RILIS.md](docs/RILIS.md). Perubahan tiap versi ada di [CHANGELOG.md](CHANGELOG.md).
+
+## Lisensi
+
+[MIT](LICENSE)
