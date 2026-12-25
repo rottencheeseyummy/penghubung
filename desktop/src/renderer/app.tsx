@@ -95,6 +95,7 @@ function Self({ st, say, onAdd }: { st: UiState; say: Say; onAdd: () => void }) 
         <p style={{ marginBottom: 16, maxWidth: "56ch" }}>Layar jadi gelap seperti tidur, tetapi PC tetap bekerja dan bisa dikontrol dari perangkat lain. Pakai ini sebagai ganti tombol Sleep.</p>
         <button className="btn main" onClick={() => call("standby", !st.standby)}><Moon size={18} />{st.standby ? "Akhiri Siaga" : "Mulai Siaga"}</button>
       </section>
+      {st.wake.supported && <WakeSetup st={st} say={say} />}
       <section>
         <h2>Pengaturan</h2>
         <div className="set">
@@ -106,6 +107,24 @@ function Self({ st, say, onAdd }: { st: UiState; say: Say; onAdd: () => void }) 
         </div>
       </section>
     </>
+  );
+}
+
+function WakeSetup({ st, say }: { st: UiState; say: Say }) {
+  const [busy, setBusy] = useState(false);
+  const set = async (what: "wake.network" | "wake.direct", v: boolean) => {
+    setBusy(true);
+    try { await call(what, v); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section>
+      <h2>Bangun dari Sleep</h2>
+      <p style={{ marginBottom: 16, maxWidth: "56ch" }}>PC boleh benar-benar tidur. Saat layarnya dibuka dari HP, HP membangunkannya dulu lewat jaringan yang sama. Windows meminta izin administrator untuk tiap pilihan.</p>
+      <div className="set">
+        <div><div>Bisa dibangunkan dari perangkat lain<p>Selama dicolok, PC juga tidak pindah ke hibernasi. Saat memakai baterai, waktu hibernasinya tidak diubah.</p></div><Switch label="Bisa dibangunkan dari perangkat lain" on={st.wake.network} set={(v) => !busy && void set("wake.network", v)} /></div>
+        <div><div>Tanpa PIN setelah bangun<p>Layar kunci tidak bisa dibuka dari HP. Kalau ini menyala, siapa pun yang membangunkan PC ini langsung masuk ke desktopmu.</p></div><Switch label="Tanpa PIN setelah bangun" on={st.wake.direct} set={(v) => !busy && void set("wake.direct", v)} /></div>
+      </div>
+    </section>
   );
 }
 
@@ -156,7 +175,8 @@ function Pair({ st, say }: { st: UiState; say: Say }) {
 function Device({ p, st, say, onGone }: { p: UiPeer; st: UiState; say: Say; onGone: () => void }) {
   const phone = p.os === "android";
   const [q, setQ] = useState<Quality>("seimbang");
-  const [stat, setStat] = useState<{ cpu?: number; ram?: number; battery?: { percent: number; charging: boolean } | null; standby?: boolean } | null>(null);
+  const [stat, setStat] = useState<{ cpu?: number; ram?: number; battery?: { percent: number; charging: boolean } | null; standby?: boolean; locked?: boolean; wake?: boolean } | null>(null);
+  const [waking, setWaking] = useState(false);
   const [drag, setDrag] = useState(false);
   const [sure, setSure] = useState(false);
   const req = useCallback(<T,>(m: string, b: object = {}) => call<T>("peer.request", p.id, m, b), [p.id]);
@@ -187,14 +207,14 @@ function Device({ p, st, say, onGone }: { p: UiPeer; st: UiState; say: Say; onGo
       <div className="sub">
         <span>{OS_NAME[p.os]}</span><span>{p.online ? p.address : `Terakhir tersambung ${ago(p.lastSeen)}`}</span>
         {stat?.cpu !== undefined && <span>CPU {stat.cpu}%</span>}{stat?.ram !== undefined && <span>RAM {stat.ram}%</span>}
-        {stat?.battery && <span>Baterai {stat.battery.percent}%{stat.battery.charging && ", mengisi"}</span>}
+        {stat?.battery && <span>Baterai {stat.battery.percent}%{stat.battery.charging && ", mengisi"}</span>}{stat?.locked && <span>Terkunci</span>}
       </div>
       {p.watching && <div className="note watch"><span>{p.name} sedang melihat layar ini.</span><button className="btn" onClick={() => call("peer.stopWatching", p.id)}>Hentikan</button></div>}
       <section className="row">
         {p.online ? <>
           <button className="btn main" onClick={() => act(call("screen.open", p.id, { quality: q }))}>{phone ? <Smartphone size={18} /> : <MonitorPlay size={18} />}{p.viewing ? "Tampilkan layar" : "Buka layar"}</button>
           <select aria-label="Kualitas gambar" value={q} onChange={(e) => setQ(e.target.value as Quality)}><option value="hemat">Hemat, 720p</option><option value="seimbang">Seimbang, 1080p</option><option value="tajam">Tajam, resolusi asli</option></select>
-        </> : p.canWake ? <button className="btn main" onClick={() => act(call("peer.wake", p.id), "Sinyal bangun dikirim. Tunggu sebentar.")}><Power size={18} />Bangunkan</button>
+        </> : p.canWake ? <button className="btn main" disabled={waking} onClick={() => { setWaking(true); void act(call("peer.wake", p.id), `${p.name} sudah bangun`).finally(() => setWaking(false)); }}><Power size={18} />{waking ? "Membangunkan…" : "Bangunkan"}</button>
           : <p style={{ color: "var(--redup)" }}>Buka Penghubung di {p.name} untuk menyambungkannya lagi.</p>}
       </section>
       {p.online && <>
@@ -205,6 +225,7 @@ function Device({ p, st, say, onGone }: { p: UiPeer; st: UiState; say: Say; onGo
           {!phone && <>
             <button className="btn" onClick={() => act(req("power", { a: stat?.standby ? "standby.off" : "standby.on" }), stat?.standby ? "Siaga diakhiri" : "Siaga dimulai")}><Moon size={18} />{stat?.standby ? "Akhiri Siaga" : "Mulai Siaga"}</button>
             <button className="btn" onClick={() => act(req("power", { a: "lock" }), "Layar dikunci")}><Lock size={18} />Kunci</button>
+            {stat?.wake !== false && <button className="btn" onClick={() => act(req("power", { a: "sleep" }), `${p.name} ditidurkan`)}><Power size={18} />Tidurkan</button>}
           </>}
         </section>
         {mine.length > 0 && <section><h2>File</h2>{mine.slice(0, 5).map((t) => (

@@ -104,3 +104,32 @@ test("sidik jari yang dikunci menolak stasiun palsu di alamat yang sama", async 
   await assert.rejects(hp.pairWith({ hosts: ["127.0.0.1"], port, code: pc.openPairing().code, fp: pc.fp }), /Sertifikat/);
   proxy.close();
 });
+
+test("pamit tidur, menolak sambungan selama tidur, lalu tersambung lagi setelah bangun", async () => {
+  const pc = await make("PC"), hp = await make("HP", false);
+  await hp.pairWith({ hosts: ["127.0.0.1"], port: pc.port, code: pc.openPairing().code });
+  const told = new Promise<string>((ok) => hp.links.get(pc.data.id)!.on("event", ok));
+  const down = once(hp, "unlink");
+  pc.suspend();
+  assert.equal(await told, "asleep");
+  await down;
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(hp.links.size, 0, "tidak tersambung selama tidur");
+  hp.data.peers[pc.data.id].macs = ["02:00:00:00:00:01"];
+  const woke = hp.wake(pc.data.id, 15_000);
+  pc.resume();
+  await woke;
+  assert.ok(hp.links.has(pc.data.id));
+});
+
+test("membangunkan perangkat yang tidak menjawab berakhir dengan pesan jelas", async () => {
+  const pc = await make("PC"), hp = await make("HP", false);
+  await hp.pairWith({ hosts: ["127.0.0.1"], port: pc.port, code: pc.openPairing().code });
+  const down = once(hp, "unlink");
+  pc.suspend();
+  await down;
+  hp.data.peers[pc.data.id].macs = [];
+  await assert.rejects(hp.wake(pc.data.id, 100), /belum dikenal/);
+  hp.data.peers[pc.data.id].macs = ["02:00:00:00:00:01"];
+  await assert.rejects(hp.wake(pc.data.id, 100), /Tidak ada jawaban/);
+});

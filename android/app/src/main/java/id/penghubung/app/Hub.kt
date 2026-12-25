@@ -89,6 +89,9 @@ object Hub {
     val links = mutableStateMapOf<String, Link>()
     val transfers = mutableStateListOf<Transfer>()
     private val dialers = HashMap<String, Job>()
+    /** Komputer yang pamit tidur, dan yang sedang dibangunkan. */
+    val asleep = mutableStateMapOf<String, Boolean>()
+    val waking = mutableStateMapOf<String, Boolean>()
 
     fun start(c: Context) {
         ctx = c.applicationContext
@@ -160,7 +163,7 @@ object Hub {
                 val g = ready
                 ready = null
                 if (g == null) {
-                    delay(wait)
+                    delay(if (pid in waking) 1000 else wait)
                     wait = (wait * 1.6).toLong().coerceAtMost(20_000)
                     continue
                 }
@@ -170,13 +173,14 @@ object Hub {
                 link.onEvent = { n, m -> onEvent(link, n, m) }
                 link.onBinary = { if (peers[pid]?.may("files") == true) FileIn.chunk(link, it) }
                 links[pid] = link
+                asleep.remove(pid)
                 try {
                     link.run()
                 } finally {
                     if (links[pid] === link) links.remove(pid)
                     update(pid) { it.copy(lastSeen = System.currentTimeMillis()) }
                     ScreenShare.dropLink(link)
-                    RemoteScreen.current?.takeIf { it.link === link }?.fail("Komputer terputus")
+                    RemoteScreen.current?.takeIf { it.link === link }?.fail(if (pid in asleep) "${link.peer.name} sedang tidur" else "Komputer terputus")
                     FileIn.dropLink(link)
                 }
             }
@@ -187,6 +191,7 @@ object Hub {
         val s = p.optString("s")
         val r = RemoteScreen.current
         when {
+            n == "asleep" -> asleep[link.peer.id] = true
             r != null && r.s == s && r.link === link -> r.onEvent(n, p)
             n.startsWith("rtc.") -> ScreenShare.onEvent(link, s, n, p)
         }
@@ -308,9 +313,7 @@ object Hub {
                 s.broadcast = true
                 s.soTimeout = 300
                 val q = json("penghubung" to Protocol.VERSION, "q" to "who").toString().toByteArray()
-                val targets = NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }.flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast }.toMutableSet()
-                targets += InetAddress.getByName("255.255.255.255")
-                targets.forEach { a -> runCatching { s.send(DatagramPacket(q, q.size, a, Protocol.DISCOVERY_PORT)) } }
+                broadcasts().forEach { a -> runCatching { s.send(DatagramPacket(q, q.size, a, Protocol.DISCOVERY_PORT)) } }
                 val end = System.currentTimeMillis() + 1800
                 val buf = ByteArray(1024)
                 while (System.currentTimeMillis() < end) {
@@ -327,14 +330,44 @@ object Hub {
         found.values.toList()
     }
 
-    suspend fun wake(p: Peer) = withContext(Dispatchers.IO) {
+    private fun broadcasts(): Set<InetAddress> =
+        NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }.flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast }.toSet() +
+            InetAddress.getByName("255.255.255.255")
+
+    /** Dikirim juga langsung ke alamat terakhir, karena sebagian router tidak meneruskan siaran ke Wi-Fi yang tidur. */
+    private suspend fun signalWake(p: Peer) = withContext(Dispatchers.IO) {
         DatagramSocket().use { s ->
             s.broadcast = true
+            val targets = broadcasts() + p.hosts.mapNotNull { h -> runCatching { InetAddress.getByName(h) }.getOrNull() }
             for (mac in p.macs) {
                 val m = mac.replace(":", "").takeIf { it.length == 12 }?.unhex() ?: continue
                 val pkt = ByteArray(6) { -1 } + ByteArray(96) { m[it % 6] }
-                for (port in listOf(7, 9)) runCatching { s.send(DatagramPacket(pkt, pkt.size, InetAddress.getByName("255.255.255.255"), port)) }
+                for (a in targets) for (port in listOf(7, 9)) runCatching { s.send(DatagramPacket(pkt, pkt.size, a, port)) }
             }
         }
+    }
+
+    /** Membangunkan komputer dari Sleep dan menunggu sampai benar-benar tersambung. */
+    suspend fun wake(pid: String, timeoutMs: Long = 90_000): Link {
+        val end = System.currentTimeMillis() + timeoutMs
+        waking[pid] = true
+        try {
+            if (pid !in links) dial(pid)
+            while (System.currentTimeMillis() < end) {
+                links[pid]?.let { return it }
+                signalWake(peers[pid] ?: throw PhError("Komputer sudah dihapus"))
+                delay(1500)
+            }
+        } finally {
+            waking.remove(pid)
+        }
+        throw PhError("Komputer tidak menjawab. Pastikan komputer tidur, bukan mati, dan HP memakai Wi-Fi yang sama.")
+    }
+
+    suspend fun wakeScreen(pid: String, quality: String) {
+        val up = wake(pid)
+        if ((up.request("stats.get") as? JSONObject)?.optBoolean("locked") == true)
+            throw PhError("Komputer sudah bangun, tetapi terkunci. Buka kuncinya di komputer, atau nyalakan \"Tanpa PIN setelah bangun\" di sana.")
+        RemoteScreen.open(up, quality)
     }
 }

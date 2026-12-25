@@ -337,8 +337,16 @@ fun ScreenView(r: RemoteScreen) {
         AndroidView({ RemoteView(it, r, mods).also { v -> view = v } }, Modifier.fillMaxSize()) { it.show(r.video); it.pad = pad; it.covered = if (keys && ime > 0) ime + row else 0 }
 
         if (r.error != null || !r.live) Column(Modifier.fillMaxSize().background(Color(0xFF0E0F11)), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            Text(r.error ?: "Menyambungkan ke ${r.link.peer.name}", Modifier.widthIn(max = 480.dp).padding(horizontal = 24.dp), fontSize = 18.sp, textAlign = TextAlign.Center)
-            if (r.error == null) LinearProgressIndicator(Modifier.widthIn(max = 200.dp), color = C.lane, trackColor = C.line)
+            val pid = r.link.peer.id
+            val linked = pid in Hub.links
+            val back = r.error != null && linked && Hub.links[pid] !== r.link
+            Text(if (back) "${r.link.peer.name} tersambung lagi" else r.error ?: "Menyambungkan ke ${r.link.peer.name}", Modifier.widthIn(max = 480.dp).padding(horizontal = 24.dp), fontSize = 18.sp, textAlign = TextAlign.Center)
+            val waking = pid in Hub.waking
+            if (r.error == null || waking) LinearProgressIndicator(Modifier.widthIn(max = 200.dp), color = C.lane, trackColor = C.line)
+            if (r.error != null && (linked || Hub.peers[pid]?.macs?.isNotEmpty() == true))
+                Btn(if (waking) "Membangunkan…" else if (linked) "Buka lagi" else "Bangunkan dan buka layar", if (linked) Icons.Monitor else Icons.Power, main = true) {
+                    if (!waking) scope.launch { try { Hub.wakeScreen(pid, r.quality) } catch (e: PhError) { say(e.message!!) } }
+                }
             Btn("Kembali") { r.close() }
         } else {
             if (keys) Row(Modifier.align(Alignment.BottomCenter).imePadding().fillMaxWidth().background(C.paper).horizontalScroll(rememberScrollState()).padding(6.dp), Arrangement.spacedBy(6.dp)) {

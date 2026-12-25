@@ -4,7 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import {
   app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification,
-  safeStorage, screen, session, shell, Tray,
+  powerMonitor, safeStorage, screen, session, shell, Tray,
 } from "electron";
 import QRCode from "qrcode";
 import { PORT, type Os } from "../shared/protocol";
@@ -13,9 +13,10 @@ import { appIcon, focus, launchApp, listApps, sendPrompt } from "./apps";
 import { Files } from "./files";
 import { displayRect, injector, inputError, InputSession } from "./input";
 import type { Link } from "./link";
-import { Standby, lockScreen, readLid, realSleep, writeLid } from "./standby";
-import { localAddresses, newStationData, Station, wakeOnLan, type StationData } from "./station";
+import { Standby, lockScreen, realSleep } from "./standby";
+import { localAddresses, newStationData, Station, type StationData } from "./station";
 import { stats } from "./stats";
+import { allowNetworkWake, NO_WAKE, readPower, readWake, skipSignIn, writePower } from "./wake";
 import { closeWindow, listWindows } from "./windows-native";
 
 const OS: Os = process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux";
@@ -55,7 +56,9 @@ async function start() {
   let netError = "";
   let win: BrowserWindow | null = null;
   let quitting = false;
+  const readLid = () => readPower("SUB_BUTTONS", "LIDACTION");
   let lid = await readLid();
+  let wake = NO_WAKE;
 
   // ---------- keadaan untuk antarmuka ----------
   let dirty = false;
@@ -81,6 +84,7 @@ async function start() {
       pairing: p && { code: p.code, expires: p.expires, qr: await QRCode.toString(p.uri, { type: "svg", margin: 0, errorCorrectionLevel: "L" }) },
       standby: standby.on,
       lid: { supported: !!lid, staysOn: !!lid && lid.ac === 0 && lid.dc === 0 },
+      wake: { supported: wake.supported, network: wake.network, direct: wake.direct },
       settings,
       transfers: [...files.list.values()].slice(-20).reverse().map(({ path: _p, ...t }) => t),
     };
@@ -88,6 +92,10 @@ async function start() {
 
   const standby = new Standby(changed);
   standby.keepAwake(settings.keepAwake);
+  const checkWake = async () => { wake = await readWake(); changed(); };
+  void checkWake();
+  // Windows menutup desktop dengan layar kunci yang tidak bisa dilihat atau dikontrol aplikasi biasa.
+  const locked = () => OS === "windows" && powerMonitor.getSystemIdleState(60) === "locked";
   const files = new Files(() => settings.downloadDir, (t) => {
     changed();
     if (t.state === "done" && t.dir === "in") notify("File diterima", t.name, () => t.path && shell.showItemInFolder(t.path));
@@ -145,6 +153,7 @@ async function start() {
     const h = hosting.get(s);
     if (!h) return;
     hosting.delete(s);
+    standby.watched(hosting.size > 0);
     h.input.release();
     engine.webContents.send("stop", { s });
     if (tell) h.link.event("screen.ended", { s });
@@ -156,10 +165,15 @@ async function start() {
   station.handle("screen.start", "view", async (link, p) => {
     const s = String(p.s);
     if (!/^[\w-]{8,64}$/.test(s) || hosting.has(s)) throw new Error("Sesi tidak valid");
+    if (locked()) throw new Error("Komputer terkunci. Buka kuncinya di komputer dulu.");
     for (const [id, h] of hosting) if (h.link.peer.id === link.peer.id) stopHosting(id, false);
     const q = QUALITY[p.quality as Quality] ?? QUALITY.seimbang;
     const display = p.display ? String(p.display) : undefined;
     hosting.set(s, { link, input: new InputSession(() => displayRect(display)) });
+    standby.watched(true);
+    // PC yang dibangunkan lewat jaringan membiarkan layarnya padam sampai ada gerakan.
+    injector()?.moveBy(1, 0);
+    injector()?.moveBy(-1, 0);
     changed();
     const job = queue.then(async () => {
       const open = (audio: boolean): Promise<string> => {
@@ -241,7 +255,7 @@ async function start() {
   station.handle("windows.close", "control", (_l, p) => { closeWindow(String(p.id)); });
   station.handle("prompt.send", "control", (_l, p) => sendPrompt({ app: p.app ? String(p.app) : undefined, text: p.text, enter: p.enter !== false }));
   station.handle("media", "control", (_l, p) => { if (["play", "next", "prev", "up", "down", "mute"].includes(p.a)) injector()?.media(p.a); });
-  station.handle("stats.get", null, () => ({ ...stats(), standby: standby.on }));
+  station.handle("stats.get", null, () => ({ ...stats(), standby: standby.on, locked: locked(), ...(OS === "windows" ? { wake: wake.network } : {}) }));
   station.handle("clip.set", "clipboard", async (_l, p) => { lastClip = String(p.text ?? "").slice(0, 500_000); await clipboard.writeText(lastClip); });
   station.handle("clip.get", "clipboard", async () => (await clipboard.readText()).slice(0, 500_000));
   station.handle("file.begin", "files", (l, p) => files.begin(l, p));
@@ -303,7 +317,7 @@ async function start() {
     "discover": () => station.discover(),
     "peer.forget": (id: string) => station.forget(id),
     "peer.perms": (id: string, p: any) => station.setPerms(id, p),
-    "peer.wake": (id: string) => wakeOnLan(station.data.peers[id]?.macs ?? []),
+    "peer.wake": (id: string) => station.wake(id),
     "peer.request": (id: string, m: string, p: unknown) => {
       if (!RELAY.has(m)) throw new Error("Perintah tidak diizinkan");
       return linkOf(id).request(m, p, m === "apps.list" ? 60_000 : 25_000);
@@ -333,11 +347,28 @@ async function start() {
     },
     "lid": async (stayOn: boolean) => {
       if (!lid) return;
-      if (stayOn) { settings.lidSaved ??= lid; await writeLid({ ac: 0, dc: 0 }); }
-      else { await writeLid(settings.lidSaved ?? { ac: 1, dc: 1 }); settings.lidSaved = null; }
+      if (stayOn) { settings.lidSaved ??= lid; await writePower("SUB_BUTTONS", "LIDACTION", { ac: 0, dc: 0 }); }
+      else { await writePower("SUB_BUTTONS", "LIDACTION", settings.lidSaved ?? { ac: 1, dc: 1 }); settings.lidSaved = null; }
       lid = await readLid();
       save();
       changed();
+    },
+    "wake.network": async (on: boolean) => {
+      const hibernate = await readPower("SUB_SLEEP", "HIBERNATEIDLE");
+      const before = settings.wakeSaved ?? { armed: wake.armed, hibernate };
+      await allowNetworkWake(on, before.armed);
+      await checkWake();
+      if (wake.network !== on) throw new Error("Windows tidak menerima perubahan ini. Periksa kartu jaringan di Device Manager.");
+      // Hibernasi mematikan kartu jaringan. Saat memakai baterai dibiarkan, karena itu menyelamatkan pekerjaan bila baterai habis.
+      if (on && hibernate) await writePower("SUB_SLEEP", "HIBERNATEIDLE", { ac: 0, dc: hibernate.dc });
+      if (!on && before.hibernate) await writePower("SUB_SLEEP", "HIBERNATEIDLE", before.hibernate);
+      settings.wakeSaved = on ? before : null;
+      save();
+    },
+    "wake.direct": async (yes: boolean) => {
+      await skipSignIn(yes);
+      await checkWake();
+      if (wake.direct !== yes) throw new Error("Windows tidak menerima perubahan ini. Mungkin diatur oleh organisasi.");
     },
   };
   ipcMain.handle("call", async (e, method: string, args: unknown[]) => {
@@ -383,8 +414,8 @@ async function start() {
     for (const s of [...hosting.keys()]) stopHosting(s);
     void standby.stop().finally(() => { cleaned = true; station.stop(); app.quit(); });
   });
-  const { powerMonitor } = await import("electron");
-  powerMonitor.on("resume", () => station.reconnectNow());
+  powerMonitor.on("suspend", () => station.suspend());
+  powerMonitor.on("resume", () => { standby.resumed(); station.resume(); });
 
   try {
     await station.listen(listenPort, !process.env.PENGHUBUNG_PORT);

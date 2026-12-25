@@ -64,9 +64,25 @@ export function localAddresses(): string[] {
     .map((x) => x.a);
 }
 
+const VIRTUAL = /vethernet|virtual|vmware|docker|loopback|wsl|tailscale/i;
+/** Kartu fisik lebih dulu, karena hanya itu yang bisa membangunkan PC dan penerima membatasi jumlahnya. */
 export function macAddresses(): string[] {
-  const all = Object.values(networkInterfaces()).flat().filter((i) => i && !i.internal && i.mac !== "00:00:00:00:00:00");
-  return [...new Set(all.map((i) => i!.mac))];
+  const all = Object.entries(networkInterfaces())
+    .flatMap(([n, list]) => (list ?? []).map((i) => ({ n, i })))
+    .filter(({ i }) => !i.internal && i.mac !== "00:00:00:00:00:00")
+    .sort((a, b) => Number(VIRTUAL.test(a.n)) - Number(VIRTUAL.test(b.n)));
+  return [...new Set(all.map(({ i }) => i.mac))];
+}
+
+/** Alamat siaran setiap jaringan yang sedang tersambung. */
+function broadcasts(): Set<string> {
+  const out = new Set(["255.255.255.255"]);
+  for (const list of Object.values(networkInterfaces())) for (const i of list ?? []) {
+    if (i.family !== "IPv4" || i.internal) continue;
+    const a = i.address.split(".").map(Number), m = i.netmask.split(".").map(Number);
+    out.add(a.map((x, k) => (x & m[k]) | (~m[k] & 255)).join("."));
+  }
+  return out;
 }
 
 const firstJson = (ws: WebSocket, ms = 10_000) =>
@@ -116,6 +132,9 @@ export class Station extends EventEmitter {
   private dialing = new Set<string>();
   private handshakes = 0;
   private stopped = false;
+  /** PC sedang masuk Sleep: jangan terima sambungan yang akan langsung mati. */
+  private asleep = false;
+  private asleepTimer?: NodeJS.Timeout;
 
   constructor(readonly data: StationData, private os: Os, private save: () => void) {
     super();
@@ -156,6 +175,7 @@ export class Station extends EventEmitter {
 
   stop() {
     this.stopped = true;
+    clearTimeout(this.asleepTimer);
     for (const t of this.retry.values()) clearTimeout(t);
     for (const l of this.links.values()) l.ws.terminate();
     this.udp?.close();
@@ -185,7 +205,7 @@ export class Station extends EventEmitter {
 
   private async accept(ws: WebSocket, address: string) {
     ws.on("error", () => ws.terminate());
-    if (this.handshakes >= 12) return ws.terminate();
+    if (this.asleep || this.handshakes >= 12) return ws.terminate();
     this.handshakes++;
     try {
       const serverNonce = randomBytes(24).toString("hex");
@@ -302,7 +322,7 @@ export class Station extends EventEmitter {
 
   private async keepConnected(id: string, delay = 0) {
     clearTimeout(this.retry.get(id));
-    if (this.stopped) return;
+    if (this.stopped || this.asleep) return;
     this.retry.set(id, setTimeout(async () => {
       const peer = this.data.peers[id];
       if (!peer?.station || this.links.has(id) || this.dialing.has(id) || this.stopped) return;
@@ -327,6 +347,36 @@ export class Station extends EventEmitter {
 
   reconnectNow() {
     for (const p of Object.values(this.data.peers)) if (p.station && !this.links.has(p.id)) this.keepConnected(p.id);
+  }
+
+  /** Memberi tahu semua perangkat sebelum prosesor berhenti, supaya mereka tidak menunggu sambungan yang mati. */
+  suspend() {
+    this.asleep = true;
+    // Kalau Sleep batal, Windows tidak selalu mengirim tanda bangun.
+    clearTimeout(this.asleepTimer);
+    this.asleepTimer = setTimeout(() => this.resume(), 15_000);
+    for (const l of this.links.values()) { l.event("asleep"); l.close(); }
+  }
+
+  resume() {
+    clearTimeout(this.asleepTimer);
+    this.asleep = false;
+    this.reconnectNow();
+  }
+
+  /** Mengirim sinyal bangun berulang sampai perangkat tersambung lagi. */
+  async wake(id: string, ms = 90_000) {
+    const peer = this.data.peers[id];
+    if (!peer?.macs.length) throw new Error("Alamat kartu jaringan perangkat ini belum dikenal");
+    const end = Date.now() + ms;
+    for (let n = 0; Date.now() < end; n++) {
+      if (this.links.has(id)) return;
+      if (!this.data.peers[id] || this.stopped) break;
+      await wakeOnLan(peer.macs, peer.station?.hosts);
+      if (peer.station && n % 2 === 0 && !this.dialing.has(id)) this.keepConnected(id);
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (!this.links.has(id)) throw new Error("Tidak ada jawaban. Pastikan perangkat itu tidur, bukan mati, dan di jaringan yang sama.");
   }
 
   private attach(ws: WebSocket, peer: Peer, address: string) {
@@ -403,13 +453,7 @@ export class Station extends EventEmitter {
       s.bind(0, () => {
         s.setBroadcast(true);
         const q = JSON.stringify({ penghubung: VERSION, q: "who" });
-        const targets = new Set(["255.255.255.255"]);
-        for (const list of Object.values(networkInterfaces())) for (const i of list ?? []) {
-          if (i.family !== "IPv4" || i.internal) continue;
-          const a = i.address.split(".").map(Number), m = i.netmask.split(".").map(Number);
-          targets.add(a.map((x, k) => (x & m[k]) | (~m[k] & 255)).join("."));
-        }
-        for (const t of targets) s.send(q, DISCOVERY_PORT, t, () => {});
+        for (const t of broadcasts()) s.send(q, DISCOVERY_PORT, t, () => {});
       });
       setTimeout(() => { s.close(); done([...found.values()]); }, ms);
     });
@@ -421,7 +465,8 @@ export function magicPacket(mac: string): Buffer | null {
   return raw.length === 6 ? Buffer.concat([Buffer.alloc(6, 0xff), ...Array(16).fill(raw)]) : null;
 }
 
-export function wakeOnLan(macs: string[]): Promise<void> {
+/** Dikirim juga langsung ke alamat terakhir, karena sebagian router tidak meneruskan siaran ke Wi-Fi yang tidur. */
+export function wakeOnLan(macs: string[], hosts: string[] = []): Promise<void> {
   return new Promise((done) => {
     const s = createSocket("udp4");
     s.on("error", () => done());
@@ -431,9 +476,9 @@ export function wakeOnLan(macs: string[]): Promise<void> {
       for (const mac of macs) {
         const packet = magicPacket(mac);
         if (!packet) continue;
-        for (const port of [7, 9]) {
+        for (const to of [...broadcasts(), ...hosts]) for (const port of [7, 9]) {
           left++;
-          s.send(packet, port, "255.255.255.255", () => { if (--left === 0) { s.close(); done(); } });
+          s.send(packet, port, to, () => { if (--left === 0) { s.close(); done(); } });
         }
       }
       if (!left) { s.close(); done(); }

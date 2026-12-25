@@ -1,5 +1,15 @@
 # Perubahan
 
+## 0.2.0 (belum dirilis)
+
+- Buka PC yang benar-benar Sleep dari HP: satu ketukan membangunkan, menunggu tersambung, lalu membuka layar
+- Pengaturan **Bangun dari Sleep** di Windows, termasuk pilihan langsung ke desktop tanpa PIN
+- Tombol **Tidurkan** di HP dan desktop
+- Kalau PC tidur saat layarnya sedang dibuka di HP, tombol untuk membangunkan muncul di layar itu juga
+- Perangkat lain langsung tahu saat PC tidur atau terkunci
+- Layar PC dinyalakan dan dijaga tetap menyala selama ditonton
+- PC yang bangun sendiri boleh tidur lagi, tidak menyala terus sampai pagi
+
 ## 0.1.0 (22 Desember 2026)
 
 Versi pertama.

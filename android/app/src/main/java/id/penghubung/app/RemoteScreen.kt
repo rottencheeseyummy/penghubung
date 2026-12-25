@@ -17,7 +17,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 
 /** Layar komputer yang sedang dibuka di HP ini. */
-class RemoteScreen private constructor(val link: Link) {
+class RemoteScreen private constructor(val link: Link, val quality: String) {
     val s: String = UUID.randomUUID().toString()
     var video by mutableStateOf<VideoTrack?>(null)
     var live by mutableStateOf(false)
@@ -32,7 +32,7 @@ class RemoteScreen private constructor(val link: Link) {
     private var ready = false
     private var closed = false
 
-    private suspend fun start(quality: String, display: String?) {
+    private suspend fun start(display: String?) {
         try {
             val r = link.request("screen.start", json("s" to s, "quality" to quality, "audio" to true).apply { if (display != null) put("display", display) }) as? JSONObject
             control = r?.optBoolean("control", true) ?: true
@@ -91,7 +91,8 @@ class RemoteScreen private constructor(val link: Link) {
     }
 
     fun mute(v: Boolean) { muted = v; audio?.setEnabled(!v) }
-    fun fail(m: String) { if (!closed) error = m }
+    /** Alasan pertama yang benar; jalur video yang ikut putus sesudahnya hanya akibat. */
+    fun fail(m: String) { if (!closed && error == null) error = m }
 
     // ---------- input ----------
 
@@ -121,7 +122,7 @@ class RemoteScreen private constructor(val link: Link) {
 
         fun open(link: Link, quality: String, display: String? = null): RemoteScreen {
             current?.close()
-            return RemoteScreen(link).also { current = it; Hub.scope.launch { it.start(quality, display) } }
+            return RemoteScreen(link, quality).also { current = it; Hub.scope.launch { it.start(display) } }
         }
     }
 }

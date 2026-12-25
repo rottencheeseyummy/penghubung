@@ -57,12 +57,14 @@ QR: `penghubung://pair?h=<ip,ip>&p=47801&f=<fp>&c=<kode>&n=<nama>`
 | `windows.list` / `windows.focus` / `windows.close` | → desktop | jendela |
 | `prompt.send` | → desktop | `{app?, text, enter}` |
 | `clip.set` | dua arah | `{text}` |
-| `stats.get` | dua arah | CPU, RAM, baterai |
+| `stats.get` | dua arah | CPU, RAM, baterai; dari desktop juga `standby`, `locked`, dan di Windows `wake` (siap dibangunkan) |
 | `power` | → desktop | `standby.on`, `standby.off`, `lock`, `sleep` |
 | `media` | → desktop | `play`, `next`, `prev`, `up`, `down`, `mute` |
 | `file.begin` / `file.end` | dua arah | `{id, name, size}` |
 
 Event signaling: `rtc.offer`, `rtc.answer`, `rtc.ice`, masing-masing membawa `s` (id sesi). **Sumber layar** selalu yang membuat offer dan data channel `input`.
+
+Event `asleep` dikirim desktop tepat sebelum masuk Sleep, lalu sambungan ditutup. Untuk membangunkannya, perangkat lain mengirim paket Wake-on-LAN (UDP 7 dan 9) ke alamat siaran dan ke alamat terakhir komputer, diulang tiap 1,5 detik sampai sambungan baru berhasil atau 90 detik berlalu.
 
 Isi file dikirim sebagai frame biner: 16 byte id transfer, lalu potongan data maksimal 64 KiB.
 

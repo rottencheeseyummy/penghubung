@@ -98,7 +98,26 @@ Di HP, buka **HP ini**, lalu:
 
 ## Sleep dan Siaga
 
-Saat Windows masuk **Sleep sungguhan**, prosesor berhenti. Tidak ada aplikasi yang bisa berjalan, termasuk ini. Karena itu ada **Siaga**:
+### Bangun dari Sleep sungguhan
+
+Saat Sleep, prosesor berhenti, jadi tidak ada aplikasi yang bisa berjalan. HP membuka komputer yang tidur dengan membangunkannya dulu: ketuk **Bangunkan dan buka layar**, HP mengirim sinyal bangun, menunggu komputer tersambung, lalu membuka layarnya.
+
+Siapkan sekali di Windows, di bagian **Bangun dari Sleep**. Windows meminta izin administrator untuk tiap pilihan.
+
+- **Bisa dibangunkan dari perangkat lain** mengizinkan kartu jaringan membangunkan PC, hanya oleh sinyal bangun. Selama dicolok, PC juga tidak pindah ke hibernasi. Dikembalikan saat dimatikan.
+- **Tanpa PIN setelah bangun** membuat Windows langsung ke desktop. Tanpa ini PC bangun ke layar kunci, yang tidak bisa dibuka dari HP. Akibatnya, siapa pun yang membangunkan PC juga langsung masuk.
+
+Syaratnya:
+
+- Penghubung sedang berjalan saat PC ditidurkan, dan HP berada di jaringan yang sama. Sinyal bangun tidak lewat Tailscale atau internet.
+- Kartu jaringan dan BIOS mendukung Wake-on-LAN. Lewat kabel paling andal; lewat Wi-Fi tergantung laptop dan router.
+- PC tidur, bukan mati, dimulai ulang, atau hibernasi. Saat memakai baterai, Windows tetap bisa pindah ke hibernasi.
+
+Di Linux dan macOS, izin bangun lewat jaringan diatur dari sistemnya sendiri.
+
+### Siaga
+
+Siaga cocok bila jaringanmu tidak meneruskan sinyal bangun, atau ada pekerjaan yang harus tetap berjalan:
 
 - Semua monitor tertutup hitam dan lampu layar laptop diredupkan ke nol, seperti tidur.
 - Komputer tetap bekerja penuh. Dari HP kamu tetap melihat desktop dan bisa mengontrolnya.
@@ -109,7 +128,7 @@ Pengaturan yang mendukungnya:
 - **Jangan tidur sendiri** (aktif sejak awal) mencegah Windows tertidur karena lama tidak disentuh.
 - **Tetap menyala saat layar laptop ditutup** (mati sejak awal) mengubah aksi tutup layar di Windows, dan mengembalikannya saat dimatikan.
 
-Siaga bukan kunci layar: orang di depan komputer masih bisa memakai keyboard dan mouse. Bila komputer terlanjur Sleep, tombol **Bangunkan** mengirim Wake-on-LAN. Umumnya ini hanya berhasil lewat kabel LAN dengan fitur WoL aktif di BIOS.
+Siaga bukan kunci layar: orang di depan komputer masih bisa memakai keyboard dan mouse.
 
 ## Batasan yang perlu diketahui
 

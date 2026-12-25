@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
-import { BrowserWindow, powerSaveBlocker, screen } from "electron";
+import { BrowserWindow, powerMonitor, powerSaveBlocker, screen } from "electron";
 import { lockWindows } from "./windows-native";
 
 const run = (cmd: string, args: string[]) =>
@@ -16,6 +16,11 @@ export class Standby {
   on = false;
   private curtains: BrowserWindow[] = [];
   private awakeId: number | null = null;
+  private wantAwake = false;
+  private watchId: number | null = null;
+  private holdId: number | null = null;
+  private holdTimer?: NodeJS.Timeout;
+  private afterWake?: NodeJS.Timeout;
   private displayId: number | null = null;
   private brightness: number | null = null;
 
@@ -28,8 +33,40 @@ export class Standby {
 
   /** Mencegah PC tertidur sendiri karena tidak dipakai. */
   keepAwake(yes: boolean) {
+    this.wantAwake = yes;
+    clearInterval(this.afterWake);
+    this.block(yes);
+  }
+
+  private block(yes: boolean) {
     if (yes && this.awakeId === null) this.awakeId = powerSaveBlocker.start("prevent-app-suspension");
     if (!yes && this.awakeId !== null) { powerSaveBlocker.stop(this.awakeId); this.awakeId = null; }
+  }
+
+  /** Selama ditonton, layar harus menyala: layar yang padam tidak bisa ditangkap. */
+  watched(yes: boolean) {
+    if (yes && this.watchId === null) this.watchId = powerSaveBlocker.start("prevent-display-sleep");
+    if (!yes && this.watchId !== null) { powerSaveBlocker.stop(this.watchId); this.watchId = null; }
+  }
+
+  /**
+   * Windows menidurkan lagi PC yang dibangunkan lewat jaringan setelah sekitar dua menit.
+   * PC ditahan sebentar supaya HP sempat menyambung. "Jangan tidur sendiri" baru berlaku lagi setelah
+   * PC dipakai, supaya PC yang bangun sendiri di malam hari tidak menyala sampai pagi.
+   */
+  resumed(holdMs = 180_000) {
+    if (this.holdId === null) this.holdId = powerSaveBlocker.start("prevent-app-suspension");
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => { if (this.holdId !== null) powerSaveBlocker.stop(this.holdId); this.holdId = null; }, holdMs);
+    clearInterval(this.afterWake);
+    if (!this.wantAwake) return;
+    this.block(false);
+    const since = Date.now();
+    this.afterWake = setInterval(() => {
+      if (powerMonitor.getSystemIdleTime() * 1000 >= Date.now() - since) return;
+      clearInterval(this.afterWake);
+      this.block(true);
+    }, 5000);
   }
 
   async start() {
@@ -99,24 +136,4 @@ export function realSleep() {
     return ps("Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.Application]::SetSuspendState('Suspend',$false,$false)");
   if (process.platform === "darwin") return run("pmset", ["sleepnow"]);
   return run("systemctl", ["suspend"]);
-}
-
-// ---------- aksi saat layar laptop ditutup ----------
-
-const LID = ["SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION"];
-export async function readLid(): Promise<{ ac: number; dc: number } | null> {
-  if (process.platform !== "win32") return null;
-  try {
-    const out = await run("powercfg", ["/qh", ...LID]);
-    // Dua angka heksadesimal terakhir selalu AC lalu DC, apa pun bahasa Windows-nya.
-    const hex = [...out.matchAll(/0x([0-9a-f]{8})/gi)].map((m) => parseInt(m[1], 16));
-    return hex.length >= 2 ? { ac: hex.at(-2)!, dc: hex.at(-1)! } : null;
-  } catch {
-    return null;
-  }
-}
-export async function writeLid(v: { ac: number; dc: number }) {
-  await run("powercfg", ["/setacvalueindex", ...LID, String(v.ac)]);
-  await run("powercfg", ["/setdcvalueindex", ...LID, String(v.dc)]);
-  await run("powercfg", ["/setactive", "SCHEME_CURRENT"]);
 }

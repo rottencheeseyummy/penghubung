@@ -270,13 +270,17 @@ private fun Device(p: Peer, say: (String) -> Unit, back: () -> Unit) = Page(back
         MainActivity.osName[p.os], if (link == null) "terakhir ${ago(p.lastSeen)}" else null,
         stat?.let { "CPU ${it.optInt("cpu")}%" }, stat?.let { "RAM ${it.optInt("ram")}%" },
         stat?.optJSONObject("battery")?.let { "baterai ${it.optInt("percent")}%" }, if (stat?.optBoolean("standby") == true) "siaga" else null,
+        if (stat?.optBoolean("locked") == true) "terkunci" else null, if (link == null && p.id in Hub.asleep) "sedang tidur" else null,
     ).joinToString(", "))
     Gap(24)
     if (link == null) {
         if (p.macs.isNotEmpty()) {
-            Btn("Bangunkan", Icons.Power, Modifier.fillMaxWidth(), main = true) { act("Sinyal bangun dikirim. Tunggu sebentar.") { Hub.wake(p) } }
+            val waking = p.id in Hub.waking
+            Btn(if (waking) "Membangunkan…" else "Bangunkan dan buka layar", Icons.Power, Modifier.fillMaxWidth(), main = true) {
+                if (!waking) act { Hub.wakeScreen(p.id, quality) }
+            }
             Gap(12)
-            Note("Berhasil hanya bila komputer mendukung Wake-on-LAN, biasanya lewat kabel LAN. Pakai Siaga supaya komputer selalu bisa dihubungi.")
+            Note(if (waking) "Biasanya perlu 5 sampai 30 detik." else "HP dan komputer harus di jaringan yang sama. Di komputer, nyalakan dulu \"Bisa dibangunkan dari perangkat lain\".")
         } else Note("Buka Penghubung di komputer untuk menyambungkannya lagi.")
     } else {
         Btn("Buka layar", Icons.Monitor, Modifier.fillMaxWidth(), main = true) { RemoteScreen.open(link, quality) }
@@ -292,6 +296,7 @@ private fun Device(p: Peer, say: (String) -> Unit, back: () -> Unit) = Page(back
             val sb = stat?.optBoolean("standby") == true
             Btn(if (sb) "Akhiri Siaga" else "Mulai Siaga", Icons.Moon) { act(if (sb) "Siaga diakhiri" else "Layar komputer digelapkan, komputer tetap bekerja") { link.request("power", json("a" to if (sb) "standby.off" else "standby.on")) } }
             Btn("Kunci", Icons.Lock) { act("Komputer dikunci") { link.request("power", json("a" to "lock")) } }
+            if (stat != null && stat?.optBoolean("wake", true) == true) Btn("Tidurkan", Icons.Power) { act("Komputer ditidurkan") { link.request("power", json("a" to "sleep")) } }
         }
         val mine = Hub.transfers.filter { it.peer == p.id }.take(4)
         if (mine.isNotEmpty()) {
