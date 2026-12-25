@@ -1,6 +1,6 @@
 # Perubahan
 
-## 0.2.0 (belum dirilis)
+## 0.2.0 (25 Desember 2026)
 
 - Buka PC yang benar-benar Sleep dari HP: satu ketukan membangunkan, menunggu tersambung, lalu membuka layar
 - Pengaturan **Bangun dari Sleep** di Windows, termasuk pilihan langsung ke desktop tanpa PIN
